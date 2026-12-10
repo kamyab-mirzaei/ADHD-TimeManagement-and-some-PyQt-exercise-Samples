@@ -1,4 +1,6 @@
 import sqlite3
+from datetime import datetime
+
 import queries
 
 # WRITEs:
@@ -13,11 +15,19 @@ def create_tables(connection):
 	# Inserts:
 def add_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status):
 	with connection:
-		connection.execute(queries.INSERT_NEW_TASK,(name,description,category_id,start_timestamp,finish_timestamp,headstart,status))
+		connection.execute(queries.INSERT_NEW_TASK, (name, description, category_id, start_timestamp, finish_timestamp, headstart, status))
 
 def add_category(connection,title,description):
 	with connection:
-		connection.execute(queries.INSERT_NEW_CATEGORY,(title,description))
+		try:
+			new_cat_id = connection.execute(queries.INSERT_NEW_CATEGORY, (title, description)).fetchone()
+			if new_cat_id and isinstance(new_cat_id[0], int):
+				return new_cat_id[0]
+			return None
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}:{str(e)}\n")
+			raise
 	# Updates:
 def update_task_status(connection,status, _id):
 	with connection:
@@ -25,16 +35,36 @@ def update_task_status(connection,status, _id):
 
 def soft_delete_task(connection,_id):
 	with connection:
-		connection.execute(queries.SOFT_DELETE_TASK,(_id,))
+		connection.execute(queries.SOFT_DELETE_TASK, (_id,))
 
 def edit_task(connection, query:str, new_value,_id:int, ):
 	with connection:
-		connection.execute(queries.EDIT_TASK_QUERIES[query],(new_value,_id))
+		connection.execute(queries.EDIT_TASK_QUERIES[query], (new_value, _id))
+
+def update_category(connection,_id,title,description):
+	with connection:
+		try:
+			updated = connection.execute(queries.CATEGORY_UPDATE, (title, description, _id)).fetchone()
+			if updated and isinstance(updated[0], int):
+				return updated[0]
+			return None
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}:{str(e)}\n")
+			raise
 
 	# Deletes:
 def delete_category(connection,_id):
 	with connection:
-		connection.execute(queries.DELETE_CATEGORY,(_id,))
+		try:
+			deleted_id = connection.execute(queries.DELETE_CATEGORY, (_id,)).fetchone()
+			if deleted_id and isinstance(deleted_id[0], int):
+				return True
+			return False
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}:{str(e)}\n")
+			raise
 
 # READs:
 def get_tasks_for_status_update(connection):
@@ -55,13 +85,32 @@ def get_upcoming_tasks(connection, current_timestamp):
 	tasks = connection.execute(queries.SELECT_UPCOMING_TASKS, (current_timestamp,)).fetchall()
 	return tasks
 
-def get_category_id(connection,title):
-	cat_id = connection.execute(queries.SELECT_CATEGORY_ID_BY_NAME,(title,)).fetchone()
-	if cat_id:
-		return cat_id[0]
+def get_category_by_id(connection,_id):
+	cat = connection.execute(queries.SELECT_CATEGORY_BY_ID, (_id,)).fetchone()
+	if cat:
+		return cat
+	else:
+		return None
+
+def get_category_by_title(connection,title):
+	cat = connection.execute(queries.SELECT_CATEGORY_BY_TITLE, (title,)).fetchone()
+	if cat:
+		return cat
 	else:
 		return None
 
 def get_all_categories(connection):
 	cats = connection.execute(queries.SELECT_ALL_CATEGORIES).fetchall()
-	return cats
+	if cats:
+		return cats
+	else:
+		return None
+
+
+# builder:
+
+def fetch(connection, query, args: tuple|None = None):
+	if args:
+		return connection.execute(query, args).fetchall()
+	else:
+		return connection.execute(query).fetchall()

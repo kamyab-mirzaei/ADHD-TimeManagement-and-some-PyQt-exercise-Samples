@@ -17,7 +17,7 @@ CREATE_TASK_TABLE = """CREATE TABLE IF NOT EXISTS task (
 
 CREATE_CATEGORY_TABLE = """CREATE TABLE IF NOT EXISTS task_category (
 	id	INTEGER,
-	title	TEXT,
+	title	TEXT UNIQUE,
 	description	TEXT,
 	PRIMARY KEY(id)
 );"""
@@ -51,7 +51,7 @@ WHERE NOT EXISTS (
 INSERT_NEW_TASK = """INSERT INTO task (name, description, category_id, start_timestamp,finish_timestamp, headstart, status) 
 					 VALUES (?, ?, ?, ?, ?, ?, ?);"""
 
-INSERT_NEW_CATEGORY = "INSERT INTO task_category (title, description) VALUES (?, ?);"
+INSERT_NEW_CATEGORY = "INSERT INTO task_category (title, description) VALUES (?, ?) RETURNING id;"
 
 
 # Update:
@@ -67,10 +67,12 @@ EDIT_TASK_QUERIES = {
 
 UPDATE_TASK_STATUS = "UPDATE task SET status = ? WHERE id = ?;"
 
-
+CATEGORY_UPDATE ="""UPDATE task_category
+SET title = ?, description = ?
+WHERE id = ? RETURNING id00;"""
 
 # delete:
-DELETE_CATEGORY = "DELETE FROM task_category WHERE id = ?;"
+DELETE_CATEGORY = "DELETE FROM task_category WHERE id = ? RETURNING id;"
 
 
 
@@ -91,7 +93,8 @@ JOIN task_category ON task_category.id = task.category_id
 WHERE task.is_deleted = 0 AND task.start_timestamp > ?
 ORDER BY task.start_timestamp;"""
 
-SELECT_CATEGORY_ID_BY_NAME = "SELECT id FROM task_category WHERE title = ?"
+SELECT_CATEGORY_BY_TITLE = "SELECT id, title, description FROM task_category WHERE title = ?"
+SELECT_CATEGORY_BY_ID = "SELECT id, title, description FROM task_category WHERE id = ?"
 SELECT_ALL_CATEGORIES = "SELECT id, title, description FROM task_category;"
 
 SELECT_TASKS_FOR_STATUS_UPDATE = """SELECT task.id, task.start_timestamp, task.finish_timestamp, task.headstart, task.status 

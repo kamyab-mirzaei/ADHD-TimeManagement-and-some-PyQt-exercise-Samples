@@ -3,8 +3,7 @@ import time
 import threading
 import sqlite3
 import database
-
-
+from models.category import Category
 
 menu = """Select an option:
 
@@ -39,10 +38,10 @@ def format_timestamp(timestamp):
     fmt = "%d-%m-%Y %H-%M"
     return datetime.fromtimestamp(timestamp).strftime(fmt)
 
-def show_tasks(filter: str):
-    if filter == "all":
+def show_tasks(time_filter: str):
+    if time_filter == "all":
         tasks = database.get_all_tasks(conn)
-    elif filter == "upcoming":
+    elif time_filter == "upcoming":
         current_timestamp = float(datetime.now().timestamp())
         tasks = database.get_upcoming_tasks(conn, current_timestamp)
     else:
@@ -93,12 +92,8 @@ def start_task_timer(task, timer:float | int):
 def insert_new_task():
     name = input('Enter new task name: ')
     description = input('Enter new task description: ')
-    cats = database.get_all_categories(conn)
-    print('|-----ALL CATEGORIES-----|\n')
-    for cat in cats:
-        print(f"{cat[0]}: {cat[1]}")
-    cat_selector = input('Choose a category title: ').title()
-    category_id = database.get_category_id(conn, cat_selector)
+    show_categories()
+    cat_selector = int(input('Choose a category ID: '))
     start_date = input('Enter start date (dd-mm-YYYY): ')
     start_time = input('Enter start time (HH-mm): ')
     finish_date = input('Enter finish date (dd-mm-YYYY): ')
@@ -109,7 +104,6 @@ def insert_new_task():
     headstart = input("Enter head start time in minutes or leave blank: ")
     if headstart == "":
         headstart = 0
-    status = ""
     if start_timestamp > current_timestamp:
         status = "Scheduled"
     elif start_timestamp <= current_timestamp < finish_timestamp:
@@ -118,7 +112,7 @@ def insert_new_task():
         status = "Completed"
     else:
         status = "Other cases to be delt with later"
-    database.add_task(conn,name,description, category_id, start_timestamp, finish_timestamp, int(headstart), status)
+    database.add_task(conn, name, description, cat_selector, start_timestamp, finish_timestamp, int(headstart), status)
 
 def view_all_tasks():
     update_status()
@@ -126,7 +120,6 @@ def view_all_tasks():
     show_tasks("all")
 
 def view_upcoming_tasks():
-    current_timestamp = float(datetime.now().timestamp())
     print('|-----UPCOMING TASKS-----|\n')
     show_tasks("upcoming")
 
@@ -160,7 +153,7 @@ Your Selection: """
         show_tasks("upcoming")
         _id = int(input("Choose the task you want by ID: "))
         new_value = input("Enter new task name: ")
-        database.edit_task(conn,"name", new_value, _id)
+        database.edit_task(conn, "name", new_value, _id)
         print(f"Task name set to ({new_value}).\n")
     elif edit_input == "2":
         print("|-----ACTIVE TASKS-----|\n")
@@ -174,8 +167,8 @@ Your Selection: """
         new_finish_value = get_timestamp(f"{finish_date} {finish_time}")
         current_timestamp = datetime.now().timestamp()
         if  current_timestamp < new_start_value < new_finish_value:
-            database.edit_task(conn,"start", new_start_value, _id)
-            database.edit_task(conn,"finish", new_finish_value, _id)
+            database.edit_task(conn, "start", new_start_value, _id)
+            database.edit_task(conn, "finish", new_finish_value, _id)
             print(f"Task time set to ({start_date}/{start_time}) and ({finish_date}/{finish_time}).\n")
         else:
             print("Invalid Input\n")
@@ -183,19 +176,16 @@ Your Selection: """
         print("|-----ACTIVE TASKS-----|\n")
         show_tasks("upcoming")
         _id = int(input("Choose the task you want by ID: "))
-        cats = database.get_all_categories(conn)
-        print('|-----ALL CATEGORIES-----|\n')
-        for cat in cats:
-            print(f"{cat[0]}: {cat[1]}\n")
-        new_value = input("Enter new category ID: ")
-        database.edit_task(conn,"category", new_value, _id)
+        show_categories()
+        new_value = int(input("Enter new category ID: "))
+        database.edit_task(conn, "category", new_value, _id)
         print(f"Category title set to ({new_value}).\n")
     elif edit_input == "4":
         print("|-----ACTIVE TASKS-----|\n")
         show_tasks("upcoming")
         _id = int(input("Choose the task you want by ID: "))
         new_value = input("Enter new head start in minutes: ")
-        database.edit_task(conn,"headstart", new_value, _id)
+        database.edit_task(conn, "headstart", new_value, _id)
         print(f"Task head start set to ({new_value}).\n")
     elif edit_input == "5":
         return
@@ -207,23 +197,22 @@ def insert_category():
     description = input("Enter category description or leave blank: ")
     if not description:
         description = None
-    database.add_category(conn,title,description)
+    category = Category(title, description)
+    category.save()
 
 def show_categories():
     print("|-----ALL CATEGORIES-----|\n")
-    cats = database.get_all_categories(conn)
+    cats = Category.all()
     for cat in cats:
-        print(f"{cat[0]}: {cat[1]}  [description: {cat[2]}]\n")
+        print(f"{cat.id}: {cat.title}  [description: {cat.description}]\n")
 
 def delete_category():
-    print("|-----ACTIVE CATEGORIES-----|\n")
-    cats = database.get_all_categories(conn)
-    for cat in cats:
-        print(f"{cat[0]}: {cat[1]}  [description: {cat[2]}]\n")
-    _id = input("Choose the category you want to delete by ID: ")
+    show_categories()
+    _id = int(input("Choose the category you want to delete by ID: "))
+    category = Category.from_id(_id)
     check = input("Are you 'SURE' you want to delete this category? (Y/n): ")
-    if check.lower() == "y" or not check:
-        database.delete_category(conn, _id)
+    if (check.lower() == "y" or not check) and category:
+        Category.delete(category)
         print(f"Category {_id} deleted.\n")
     elif check.lower() == "n":
         print('Deleting canceled\n')
