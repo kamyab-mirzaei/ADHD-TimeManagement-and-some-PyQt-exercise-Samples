@@ -1,5 +1,4 @@
 	# Write:
-
 # Create:
 CREATE_TASK_TABLE = """CREATE TABLE IF NOT EXISTS task (
 	id	INTEGER,
@@ -39,8 +38,6 @@ TRIGGER_REASSIGN_TASKS_ON_CATEGORY_DELETE = """CREATE TRIGGER IF NOT EXISTS cate
         WHERE category_id = OLD.id;
     end;"""
 
-
-
 # Insert:
 INSERT_DEFAULT_CATEGORY = """INSERT INTO task_category (title, description)
 SELECT 'Uncategorized', 'Default'
@@ -48,14 +45,33 @@ WHERE NOT EXISTS (
     SELECT 1 FROM task_category WHERE title = 'Uncategorized'
 );"""
 
-INSERT_NEW_TASK = """INSERT INTO task (name, description, category_id, start_timestamp,finish_timestamp, headstart, status) 
-					 VALUES (?, ?, ?, ?, ?, ?, ?);"""
+INSERT_NEW_TASK = """INSERT INTO task (name, description, category_id, start_timestamp,finish_timestamp, headstart, status, is_deleted) 
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id;"""
+
+INSERT_NEW_TASK_TIME_OVERLAP_CHECK = """SELECT id
+FROM task
+WHERE start_timestamp < ?   -- new_finish
+  AND finish_timestamp > ?  -- new_start
+  AND is_deleted = 0
+LIMIT 1;"""
 
 INSERT_NEW_CATEGORY = "INSERT INTO task_category (title, description) VALUES (?, ?) RETURNING id;"
 
-
 # Update:
 SOFT_DELETE_TASK = "UPDATE task SET is_deleted = 1 WHERE id = ?;"
+
+UPDATE_TASK = """UPDATE task 
+SET name = ?, description = ?, category_id = ?, start_timestamp = ?,
+    finish_timestamp = ?, headstart = ?, status =?, is_deleted = ?
+WHERE id =? RETURNING id;"""
+
+UPDATE_TASK_TIME_OVERLAP_CHECK = """SELECT id
+FROM task
+WHERE start_timestamp < ?   -- new_finish
+  AND finish_timestamp > ?  -- new_start
+  AND id != ?
+  AND is_deleted = 0
+LIMIT 1;"""
 
 EDIT_TASK_QUERIES = {
 	"name" : "UPDATE task SET name = ? WHERE id = ?;",
@@ -69,12 +85,12 @@ UPDATE_TASK_STATUS = "UPDATE task SET status = ? WHERE id = ?;"
 
 CATEGORY_UPDATE ="""UPDATE task_category
 SET title = ?, description = ?
-WHERE id = ? RETURNING id00;"""
+WHERE id = ? RETURNING id;"""
 
 # delete:
 DELETE_CATEGORY = "DELETE FROM task_category WHERE id = ? RETURNING id;"
 
-
+DELETE_TASK = "DELETE FROM task WHERE id = ? RETURNING id;"
 
 	# Read:
 SELECT_ALL_TASKS = """

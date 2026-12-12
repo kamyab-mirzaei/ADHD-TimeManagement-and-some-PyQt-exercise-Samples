@@ -1,6 +1,5 @@
 import sqlite3
 from datetime import datetime
-
 import queries
 
 # WRITEs:
@@ -13,9 +12,46 @@ def create_tables(connection):
 		connection.execute(queries.CREATE_USER_TABLE)
 		connection.execute(queries.TRIGGER_REASSIGN_TASKS_ON_CATEGORY_DELETE)
 	# Inserts:
-def add_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status):
+def add_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status, is_deleted=0):
 	with connection:
-		connection.execute(queries.INSERT_NEW_TASK, (name, description, category_id, start_timestamp, finish_timestamp, headstart, status))
+		if finish_timestamp <= start_timestamp:
+			print("finish_timestamp is less than start_timestamp")
+			return None
+		check_overlap = connection.execute(queries.INSERT_NEW_TASK_TIME_OVERLAP_CHECK, (finish_timestamp, start_timestamp)).fetchone()
+		if check_overlap is not None:
+			print("Cant add task due to time overlap")
+			return None
+		try:
+			new_id = connection.execute(queries.INSERT_NEW_TASK, (name, description, category_id, start_timestamp,
+																	finish_timestamp, headstart, status, is_deleted)).fetchone()
+			if new_id and isinstance(new_id[0], int):
+				return new_id[0]
+			return None
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
+			raise
+
+def update_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status, is_deleted,_id):
+	with connection:
+		if finish_timestamp <= start_timestamp:
+			print("finish_timestamp is less than start_timestamp")
+			return None
+		check_overlap = connection.execute(queries.UPDATE_TASK_TIME_OVERLAP_CHECK, (finish_timestamp, start_timestamp, _id)).fetchone()
+		if check_overlap is not None:
+			print("Cant add task due to time overlap")
+			return None
+		try:
+			updated = connection.execute(queries.UPDATE_TASK,
+					                    (name, description, category_id, start_timestamp, finish_timestamp,
+					                    headstart, status, is_deleted, _id)).fetchone()
+			if updated and isinstance(updated[0], int):
+				return updated[0]
+			return None
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
+			raise
 
 def add_category(connection,title,description):
 	with connection:
@@ -26,7 +62,7 @@ def add_category(connection,title,description):
 			return None
 		except sqlite3.Error as e:
 			with open("log.txt", "a") as log_file:
-				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}:{str(e)}\n")
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 	# Updates:
 def update_task_status(connection,status, _id):
@@ -50,7 +86,7 @@ def update_category(connection,_id,title,description):
 			return None
 		except sqlite3.Error as e:
 			with open("log.txt", "a") as log_file:
-				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}:{str(e)}\n")
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
 	# Deletes:
@@ -63,8 +99,19 @@ def delete_category(connection,_id):
 			return False
 		except sqlite3.Error as e:
 			with open("log.txt", "a") as log_file:
-				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}:{str(e)}\n")
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
+
+def delete_task(connection,_id):
+	with connection:
+		try:
+			deleted_id = connection.execute(queries.DELETE_TASK, (_id,)).fetchone()
+			if deleted_id and isinstance(deleted_id[0], int):
+				return True
+			return False
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 
 # READs:
 def get_tasks_for_status_update(connection):
@@ -106,11 +153,10 @@ def get_all_categories(connection):
 	else:
 		return None
 
-
 # builder:
-
-def fetch(connection, query, args: tuple|None = None):
-	if args:
-		return connection.execute(query, args).fetchall()
+def fetch(connection, query, args: list|None = None):
+	if args is not None:
+		# print(args)
+		return connection.execute(query, tuple(args)).fetchall()
 	else:
 		return connection.execute(query).fetchall()
