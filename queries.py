@@ -22,9 +22,11 @@ CREATE_CATEGORY_TABLE = """CREATE TABLE IF NOT EXISTS task_category (
 );"""
 
 CREATE_USER_TABLE = """CREATE TABLE IF NOT EXISTS "user" (
+    id INTEGER,
 	timezone	TEXT,
 	reminder_status	INTEGER,
-	resume_on_startup	INTEGER
+	resume_on_startup	INTEGER,
+    PRIMARY KEY(id AUTOINCREMENT)
 );"""
 
 TRIGGER_REASSIGN_TASKS_ON_CATEGORY_DELETE = """CREATE TRIGGER IF NOT EXISTS category_delete
@@ -57,6 +59,12 @@ LIMIT 1;"""
 
 INSERT_NEW_CATEGORY = "INSERT INTO task_category (title, description) VALUES (?, ?) RETURNING id;"
 
+INSERT_DEFAULT_USER = """INSERT INTO user (id, timezone, reminder_status, resume_on_startup)
+SELECT 1, ?, ?, ?
+WHERE NOT EXISTS(
+    SELECT 1 FROM user WHERE id = 1
+    );"""
+
 # Update:
 SOFT_DELETE_TASK = "UPDATE task SET is_deleted = 1 WHERE id = ?;"
 
@@ -72,6 +80,8 @@ WHERE start_timestamp < ?   -- new_finish
   AND id != ?
   AND is_deleted = 0
 LIMIT 1;"""
+
+UPDATE_USER = "UPDATE user SET timezone = ? WHERE id = 1 RETURNING timezone;"
 
 EDIT_TASK_QUERIES = {
 	"name" : "UPDATE task SET name = ? WHERE id = ?;",
@@ -120,3 +130,5 @@ SELECT_TASKS_FOR_REPORT = """SELECT task.id, task.name, task.start_timestamp, ta
 FROM task 
 WHERE is_deleted = 0 AND task.status != 'Completed' 
 ORDER BY task.start_timestamp;"""
+
+SELECT_USER_TIMEZONE = "SELECT timezone FROM user WHERE id=1"

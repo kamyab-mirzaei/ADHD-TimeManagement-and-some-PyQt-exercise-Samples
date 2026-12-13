@@ -12,7 +12,7 @@ def create_tables(connection):
 		connection.execute(queries.CREATE_USER_TABLE)
 		connection.execute(queries.TRIGGER_REASSIGN_TASKS_ON_CATEGORY_DELETE)
 	# Inserts:
-def add_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status, is_deleted=0):
+def add_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status, is_deleted):
 	with connection:
 		if finish_timestamp <= start_timestamp:
 			print("finish_timestamp is less than start_timestamp")
@@ -32,6 +32,29 @@ def add_task(connection,name,description,category_id,start_timestamp,finish_time
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
+def add_category(connection,title,description):
+	with connection:
+		try:
+			new_cat_id = connection.execute(queries.INSERT_NEW_CATEGORY, (title, description)).fetchone()
+			if new_cat_id and isinstance(new_cat_id[0], int):
+				return new_cat_id[0]
+			return None
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
+			raise
+
+def add_user(connection, timezone:str, reminder_status:int|None, resume_on_startup:int|None):
+	with connection:
+		try:
+			connection.execute(queries.INSERT_DEFAULT_USER, (timezone, reminder_status, resume_on_startup))
+			return True
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
+			raise
+
+	# Updates:
 def update_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status, is_deleted,_id):
 	with connection:
 		if finish_timestamp <= start_timestamp:
@@ -53,18 +76,6 @@ def update_task(connection,name,description,category_id,start_timestamp,finish_t
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
-def add_category(connection,title,description):
-	with connection:
-		try:
-			new_cat_id = connection.execute(queries.INSERT_NEW_CATEGORY, (title, description)).fetchone()
-			if new_cat_id and isinstance(new_cat_id[0], int):
-				return new_cat_id[0]
-			return None
-		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
-				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
-			raise
-	# Updates:
 def update_task_status(connection,status, _id):
 	with connection:
 		connection.execute(queries.UPDATE_TASK_STATUS, (status, _id))
@@ -89,6 +100,19 @@ def update_category(connection,_id,title,description):
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
+def update_user_timezone(connection,timezone:str):
+	with connection:
+		try:
+			updated = connection.execute(queries.UPDATE_USER, (timezone,)).fetchone()
+			if updated and isinstance(updated[0], str):
+				return updated[0]
+			return None
+		except sqlite3.Error as e:
+			with open("log.txt", "a") as log_file:
+				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
+			raise
+
+
 	# Deletes:
 def delete_category(connection,_id):
 	with connection:
@@ -112,6 +136,7 @@ def delete_task(connection,_id):
 		except sqlite3.Error as e:
 			with open("log.txt", "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
+			raise
 
 # READs:
 def get_tasks_for_status_update(connection):
@@ -152,6 +177,12 @@ def get_all_categories(connection):
 		return cats
 	else:
 		return None
+
+def get_timezone(connection):
+	timezone = connection.execute(queries.SELECT_USER_TIMEZONE).fetchone()
+	if timezone and isinstance(timezone[0], str):
+		return timezone[0]
+	return None
 
 # builder:
 def fetch(connection, query, args: list|None = None):
