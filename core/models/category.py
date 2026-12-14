@@ -1,5 +1,5 @@
-from connection import create_connection
-import database
+from core.connection import create_connection
+import core.database as database
 
 class Category:
     """Domain model representing a task category stored in SQLite."""

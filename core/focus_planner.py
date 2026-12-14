@@ -4,7 +4,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6 import QtSvg  # to keep Qt's SVG plugin bundled in final .exe
 import sys
 from pathlib import Path
-from focus_app_qss import style
+from Core.focus_app_qss import style
 
 # helper func to resolve paths :: most works in dev and in production
 def resource_path(relative_path: str) -> str:

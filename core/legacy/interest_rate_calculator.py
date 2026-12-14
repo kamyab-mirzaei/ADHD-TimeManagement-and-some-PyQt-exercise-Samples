@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import QApplication, QWidget, QLabel, QPushButton, QTreeVie
 from PyQt6.QtGui import QStandardItemModel, QDoubleValidator,QIntValidator,QStandardItem,QDesktopServices,QIcon  
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from interest_rate_calc_style import style,style2
+from Core.legacy.interest_rate_calc_style import style,style2
 import os
 import csv
 import ctypes

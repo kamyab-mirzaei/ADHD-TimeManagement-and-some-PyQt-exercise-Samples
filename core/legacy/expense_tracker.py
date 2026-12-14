@@ -3,7 +3,7 @@ from PyQt6.QtGui import QDoubleValidator
 from PyQt6.QtWidgets import QApplication,QWidget,QPushButton,QComboBox,QLabel,QVBoxLayout,QHBoxLayout,QTableWidget,QDateEdit,QLineEdit,QTableWidgetItem,QMessageBox
 from PyQt6.QtSql import QSqlDatabase, QSqlQuery
 import sys
-from expense_tracker_style import style
+from Core.legacy.expense_tracker_style import style
 
 class ExpenseTrackerApp(QWidget):
     def __init__(self):

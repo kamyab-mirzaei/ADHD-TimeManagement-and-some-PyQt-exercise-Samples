@@ -1,6 +1,12 @@
 import sqlite3
 from datetime import datetime
-import queries
+from pathlib import Path
+
+from core import queries
+
+LOGS_ROOT = Path(__file__).resolve().parent / "Logs"
+LOGS_ROOT.mkdir(parents=True, exist_ok=True)
+LOGS_PATH = LOGS_ROOT / "SQL_ERRORS.log"
 
 # WRITEs:
 	# Creates:
@@ -10,7 +16,9 @@ def create_tables(connection):
 		connection.execute(queries.CREATE_CATEGORY_TABLE)
 		connection.execute(queries.INSERT_DEFAULT_CATEGORY)
 		connection.execute(queries.CREATE_USER_TABLE)
+		connection.execute(queries.INSERT_DEFAULT_USER, (None, None, None))
 		connection.execute(queries.TRIGGER_REASSIGN_TASKS_ON_CATEGORY_DELETE)
+
 	# Inserts:
 def add_task(connection,name,description,category_id,start_timestamp,finish_timestamp,headstart,status, is_deleted):
 	with connection:
@@ -28,7 +36,7 @@ def add_task(connection,name,description,category_id,start_timestamp,finish_time
 				return new_id[0]
 			return None
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
@@ -40,7 +48,7 @@ def add_category(connection,title,description):
 				return new_cat_id[0]
 			return None
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
@@ -50,7 +58,7 @@ def add_user(connection, timezone:str, reminder_status:int|None, resume_on_start
 			connection.execute(queries.INSERT_DEFAULT_USER, (timezone, reminder_status, resume_on_startup))
 			return True
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
@@ -72,7 +80,7 @@ def update_task(connection,name,description,category_id,start_timestamp,finish_t
 				return updated[0]
 			return None
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
@@ -96,7 +104,7 @@ def update_category(connection,_id,title,description):
 				return updated[0]
 			return None
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
@@ -108,7 +116,7 @@ def update_user_timezone(connection,timezone:str):
 				return updated[0]
 			return None
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
@@ -122,7 +130,7 @@ def delete_category(connection,_id):
 				return True
 			return False
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 
@@ -134,7 +142,7 @@ def delete_task(connection,_id):
 				return True
 			return False
 		except sqlite3.Error as e:
-			with open("log.txt", "a") as log_file:
+			with open(LOGS_PATH, "a") as log_file:
 				log_file.write(f"{datetime.now().strftime('%d-%m-%Y %H-%M')}: {str(e)}\n")
 			raise
 

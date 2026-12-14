@@ -1,5 +1,5 @@
-from connection import create_connection
-import database
+from core.connection import create_connection
+import core.database as database
 
 class TaskQueryDescriptor:
     def __get__(self, instance: object, owner: type[Task] | None) -> TaskQuery:
@@ -7,7 +7,7 @@ class TaskQueryDescriptor:
             raise AttributeError("'objects' can only be accessed on the class, not an instance.")
         if owner is None or not isinstance(owner, type):
             raise TypeError("Expected a class as the descriptor owner.")
-        return TaskQuery(owner)
+        return TaskQuery()
 
 class Task:
     objects = TaskQueryDescriptor()
@@ -138,7 +138,7 @@ class Task:
         self._finish_timestamp = value
 
     @property
-    def head_start(self) -> float:
+    def head_start(self) -> int:
         return self._head_start
 
     @head_start.setter
@@ -170,8 +170,7 @@ class Task:
         return cls(*result[0])
 
 class TaskQuery:
-    def __init__(self, model):
-        self.model = model
+    def __init__(self):
         self._query_starter = ("SELECT task.name, task.description, task.category_id, "
                              "task.start_timestamp, task.finish_timestamp, task.headstart, task.status, task.is_deleted, task.id FROM task")
         self._all_query = None
