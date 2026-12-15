@@ -1,8 +1,3 @@
-from core.connection import create_connection
-from core import database
-with create_connection() as conn:
-    database.create_tables(conn)
-
 from models.task import Task
 from core.models.user import User
 from core.models.chronon import Chron,ChronObject
@@ -81,7 +76,7 @@ print(task.id, task.name, task.description, task.category_id, task.start_timesta
 # print(User.tz)
 
 User.tz = "Asia/Tokyo"
-User.init_user()
+User.update_timezone()
 # a = Chron.at(year=2026, month=12, day=13).to_epoch()
 # print(a)
 # c= Chron.tomorrow()

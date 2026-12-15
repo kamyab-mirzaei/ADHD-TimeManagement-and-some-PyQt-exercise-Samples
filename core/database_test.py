@@ -2,7 +2,7 @@ from datetime import datetime
 import time
 import threading
 import sqlite3
-import database
+from core import database
 from models.category import Category
 
 menu = """Select an option:

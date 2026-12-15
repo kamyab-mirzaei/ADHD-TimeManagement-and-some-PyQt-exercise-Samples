@@ -3,22 +3,66 @@ from zoneinfo import ZoneInfo
 from datetime import datetime
 from pathlib import Path
 
-from core.connection import create_connection
-import core.database as database
+from connection import create_connection
+import database
 
 LOGS_ROOT = Path(__file__).resolve().parent.parent / "Logs"
 LOGS_ROOT.mkdir(parents=True, exist_ok=True)
 LOGS_PATH = LOGS_ROOT / "USER_SETTINGS_ERRORS.log"
 
 class User:
+    """Class-level configuration holder and DB helper for user settings.
+
+        Manages user preferences (primarily timezone) via class attributes and
+        class methods rather than instantiating per-user objects.
+
+        Attributes
+        ----------
+        init_tz : str or None
+            Last initialized or persisted timezone name.
+        tz : str or None
+            Active timezone name (e.g., ``"UTC"`` or ``"Asia/Tokyo"``).
+        reminder_status : int or None
+            Reminder setting passed when initializing the user record.
+        resume_on_startup : int or None
+            Startup resume setting passed when initializing the user record.
+        zone_changed : bool
+            Set to ``True`` after :meth:`update_timezone` succeeds so
+            timezone-aware consumers like :class:`Chron` know to refresh.
+
+        Notes
+        -----
+        Setting ``User.tz = "Asia/Tokyo"`` only updates the attribute in memory;
+        call :meth:`update_timezone` afterward to validate with ``ZoneInfo`` and
+        persist to SQLite.
+        """
     init_tz:str|None = None
     tz:str|None = None
     reminder_status:int|None = None
     resume_on_startup:int|None = None
-    zone_changed = False
+    zone_changed:bool = False
 
     @classmethod
     def init_user(cls) -> str|None:
+        """Initialize ``cls.tz``, validate it with ``ZoneInfo``, and insert user row.
+
+                When ``cls.tz`` is ``None``, resolves the timezone from:
+                1. Stored database timezone via :meth:`_get_user_time_zone`.
+                2. OS local timezone via ``get_localzone_name()``.
+                3. Fallback ``"UTC"``.
+
+                Returns
+                -------
+                str or None
+                    Returns ``"user initiated"`` if ``database.add_user`` returns
+                    non-``None``, otherwise ``None``.
+
+                Raises
+                ------
+                Exception
+                    Logs errors to ``Logs/USER_SETTINGS_ERRORS.log`` and re-raises if
+                    ``ZoneInfo(cls.tz)`` fails.
+                """
         with create_connection() as conn:
             if cls.tz is None:
                 user_tz = cls._get_user_time_zone()
@@ -45,6 +89,23 @@ class User:
 
     @classmethod
     def update_timezone(cls) -> str|None:
+        """Persist ``cls.tz`` to SQLite if ``cls.init_tz != cls.tz``.
+
+                Validates ``cls.tz`` with ``ZoneInfo`` before writing to the database.
+                If validation fails, resets ``cls.tz`` from :meth:`_get_user_time_zone`,
+                logs the error to ``Logs/USER_SETTINGS_ERRORS.log``, and re-raises.
+
+                Returns
+                -------
+                str or None
+                    Returns ``"user timezone updated"`` when ``cls.init_tz != cls.tz``
+                    and the database update succeeds; otherwise returns ``None``.
+
+                Raises
+                ------
+                Exception
+                    Re-raises any exception from ``ZoneInfo`` after logging it.
+                """
         if cls.init_tz != cls.tz:
             try:
                 ZoneInfo(cls.tz)
@@ -63,7 +124,14 @@ class User:
         return None
 
     @classmethod
-    def _get_user_time_zone(cls):
+    def _get_user_time_zone(cls)-> str|None:
+        """Fetch the saved user timezone from SQLite.
+
+                Returns
+                -------
+                str or None
+                    Saved timezone string if found, otherwise ``None``.
+                """
         with create_connection() as conn:
             user_time_zone = database.get_timezone(conn)
             if user_time_zone:

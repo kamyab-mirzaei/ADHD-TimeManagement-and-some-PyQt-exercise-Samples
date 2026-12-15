@@ -1,0 +1,44 @@
+site_name: Core Engine Wiki
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Quickstart & Gotchas: quickstart.md
+  - Models:
+      - Task & TaskQuery: models/task.md
+      - Category: models/category.md
+      - Chron & ChronObject: models/chronon.md
+      - User Settings: models/user.md
+  - Persistence Layer:
+      - Connection & DB Helpers: database/connection.md
+      - SQL Queries & Schema: database/queries.md
